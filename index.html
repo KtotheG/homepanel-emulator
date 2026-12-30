@@ -5,9 +5,26 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>HomePanel Emulator</title>
 <style>
-html,body{margin:0;padding:0;background:#000;height:100%;overflow:hidden}
-#root{height:100%}
-button{font-family:inherit}
+html,body{margin:0;padding:0;background:#000;width:100%;height:100%;overflow:hidden;-webkit-text-size-adjust:100%;touch-action:manipulation}
+:root{--safe-top:env(safe-area-inset-top,0px);--safe-right:env(safe-area-inset-right,0px);--safe-bottom:env(safe-area-inset-bottom,0px);--safe-left:env(safe-area-inset-left,0px)}
+#root{position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;overflow:hidden}
+button{font-family:inherit;touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none}
+.demo-rotate{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;color:#e6eaf2;background:#080d18;text-align:center;font:20px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.demo-canvas{position:absolute;left:0;top:0;width:1024px;height:600px;overflow:hidden;transform-origin:top left;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;user-select:none}
+.demo-btn{border:1px solid var(--edge);border-radius:14px;background:var(--surface);color:var(--text);font:inherit;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.demo-btn:active{filter:brightness(1.18)}
+.demo-card{border:1px solid var(--edge);border-radius:16px;background:var(--card);color:var(--text);overflow:hidden}
+.demo-sheet{position:absolute;inset:0;z-index:20;overflow:hidden;background:var(--bg);color:var(--text);padding:16px 24px 24px;box-sizing:border-box}
+.demo-sheet-title{height:52px;display:flex;align-items:flex-start;font-size:30px;white-space:nowrap}
+.demo-sheet-body{position:absolute;left:24px;right:24px;top:82px;bottom:24px}
+.demo-sheet-card{background:var(--sheet-card);border:1px solid var(--edge);border-radius:16px;padding:20px;box-sizing:border-box;overflow:hidden}
+.demo-kicker{font-size:16px;letter-spacing:.6px;color:#38bdf8;margin-bottom:16px}
+.demo-control{border:0;border-radius:12px;background:#2f8df5;color:white;font:inherit;font-size:18px;padding:10px 16px;min-height:44px;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.demo-qr{display:block;width:min(100%,420px);height:auto;max-height:100%;background:#fff;shape-rendering:crispEdges}
+.demo-scene{position:relative;overflow:hidden;border-radius:12px;background:linear-gradient(#6c9bbb 0 55%,#536b57 55% 100%);min-height:100px}
+.demo-scene:before{content:"";position:absolute;left:16%;bottom:18%;width:42%;height:45%;background:#d8d1bc;clip-path:polygon(0 24%,50% 0,100% 24%,100% 100%,0 100%)}
+.demo-scene:after{content:"";position:absolute;right:12%;bottom:18%;width:24%;height:48%;background:#385247;border-radius:48% 48% 8% 8%}
+.demo-toast{position:absolute;z-index:40;left:50%;bottom:18px;transform:translateX(-50%);padding:12px 20px;border-radius:12px;background:#14213d;color:#fff;font-size:17px;box-shadow:0 4px 18px #0007;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -314,284 +331,410 @@ function(a,b,c){if(!Vd(b))throw Error(m(200));return Wd(null,a,b,!1,c)};Q.unmoun
 })();
 
 const { useState, useEffect, useRef } = React;
-const PANEL_W = 1024;
-const PANEL_H = 600;
-const HOURS = [
-  { t: "Now", v: "62\xB0" },
-  { t: "+1h", v: "66\xB0" },
-  { t: "+2h", v: "69\xB0" },
-  { t: "+3h", v: "67\xB0" },
-  { t: "+4h", v: "63\xB0" },
-  { t: "+5h", v: "59\xB0" },
-  { t: "+6h", v: "54\xB0" }
-];
-const HOME_HOURS = [
-  { t: "Now", v: "60\xB0" },
-  { t: "+1h", v: "65\xB0" },
-  { t: "+2h", v: "67\xB0" },
-  { t: "+3h", v: "69\xB0" },
-  { t: "+4h", v: "68\xB0" },
-  { t: "+5h", v: "63\xB0" }
-];
-const DAYS = [
-  { d: "Today", icon: "sun", lo: 40, hi: 69, now: 64 },
-  { d: "Mon", icon: "partly", lo: 47, hi: 73, now: null },
-  { d: "Tue", icon: "cloud", lo: 49, hi: 66, now: null },
-  { d: "Wed", icon: "cloud", lo: 48, hi: 66, now: null },
-  { d: "Thu", icon: "cloud", lo: 50, hi: 70, now: null }
-];
-const WEEK_LO = 38;
-const WEEK_HI = 76;
-const METRICS = [
-  { k: "UV INDEX", v: "4.2" },
-  { k: "WIND", v: "4 mph" },
-  { k: "HUMIDITY", v: "16%" },
-  { k: "AIR QUALITY", v: "48" },
-  { k: "SUNSET", v: "5:27 PM" },
-  { k: "PRESSURE", v: "27.71 inHg" }
-];
-const SHUTTERS = ["Front Door", "Windows 1", "Windows 2", "Windows 3", "Windows 4", "Windows All"];
-const SHUTTER_BTNS = ["Open", "25%", "50%", "75%", "My", "Close", "Stop"];
-const FAN_BTNS = ["Light", "Fan 1", "Fan 2", "Fan 3", "Fan Off", "Reverse"];
-function tucsonIsNight(now) {
-  const utcH = now.getUTCHours() + now.getUTCMinutes() / 60;
-  let h = utcH - 7;
-  if (h < 0) h += 24;
-  const m = now.getUTCMonth();
-  const rise = [7.4, 7.2, 6.7, 6, 5.5, 5.3, 5.5, 5.8, 6.1, 6.4, 6.9, 7.3][m];
-  const set = [17.6, 18.1, 18.5, 18.9, 19.3, 19.5, 19.5, 19.1, 18.5, 17.9, 17.4, 17.3][m];
-  return h < rise || h >= set;
-}
-function palette(night) {
-  return night ? { bg: "#0B1220", card: "#18233C", text: "#E6EAF2", muted: "#8C97AD", accent: "#4F8CFF", border: "#243252", pill: "#18233C", sheet: "#0B1220", sheetCard: "#111A2E", idle: "#1E293B" } : { bg: "#F3F5F9", card: "#FFFFFF", text: "#14213D", muted: "#5C6B85", accent: "#1F6FEB", border: "#D9DFEA", pill: "#FFFFFF", sheet: "#F3F5F9", sheetCard: "#FFFFFF", idle: "#E2E8F0" };
-}
-function Gear({ color }) {
-  return /* @__PURE__ */ React.createElement("svg", { width: "22", height: "22", viewBox: "0 0 24 24", "aria-hidden": "true" }, /* @__PURE__ */ React.createElement("path", { fill: color, d: "M19.4 13a7.6 7.6 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-1.7-1L14.9 3h-4l-.4 2.9a7 7 0 0 0-1.7 1l-2.4-1-2 3.4L6.4 11a7.6 7.6 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 1.7 1l.4 2.9h4l.4-2.9a7 7 0 0 0 1.7-1l2.4 1 2-3.4-2-1.6zM13 15.5A3.5 3.5 0 1 1 13 8.5a3.5 3.5 0 0 1 0 7z", transform: "translate(-1 0)" }));
-}
-function DayIcon({ kind }) {
-  if (kind === "sun") return /* @__PURE__ */ React.createElement("div", { style: { width: 22, height: 22, borderRadius: 11, background: "#FFD60A" } });
-  return /* @__PURE__ */ React.createElement("div", { style: { position: "relative", width: 30, height: 22 } }, kind === "partly" && /* @__PURE__ */ React.createElement("div", { style: { position: "absolute", left: 12, top: 0, width: 14, height: 14, borderRadius: 7, background: "#FFD60A" } }), /* @__PURE__ */ React.createElement("div", { style: { position: "absolute", left: 0, top: 9, width: 28, height: 12, borderRadius: 6, background: "#E5E7EB" } }), /* @__PURE__ */ React.createElement("div", { style: { position: "absolute", left: 6, top: 3, width: 14, height: 14, borderRadius: 7, background: "#E5E7EB" } }));
-}
-function App() {
-  const rootRef = useRef(null);
-  const [vp, setVp] = useState({ w: 1024, h: 640 });
+function DemoApp() {
+  const h = React.createElement;
+  const [vp, setVp] = useState({ w: 1024, h: 600, top: 0, right: 0, bottom: 0, left: 0 });
   const [mode, setMode] = useState("dark");
-  const [sheet, setSheet] = useState(null);
-  const [clock, setClock] = useState("");
-  const [autoNight, setAutoNight] = useState(true);
-  const [setpoint, setSetpoint] = useState(72);
-  const [hvac, setHvac] = useState("Cool");
+  const [sheet, setSheet] = useState("");
   const [toast, setToast] = useState("");
-  const [undo, setUndo] = useState("");   const [ggArmed, setGgArmed] = useState("");   const ggTimer = useRef(null);
-  const undoTimer = useRef(null);
+  const [clock, setClock] = useState("");
+  const [setpoint, setSetpoint] = useState(72);
+  const [hvac, setHvac] = useState("Auto");
+  const [fan, setFan] = useState("Auto");
+  const [shutters, setShutters] = useState([60, 30, 80, 45]);
+  const [filterDays, setFilterDays] = useState(18);
+  const [deliveryDone, setDeliveryDone] = useState(false);
+  const [garageOpen, setGarageOpen] = useState(false);
+  const [gateOpen, setGateOpen] = useState(false);
+  const [selectedCam, setSelectedCam] = useState(0);
+  const [refresh, setRefresh] = useState(0);
+  const [guestQr, setGuestQr] = useState(0);
+  const [flightRange, setFlightRange] = useState(25);
+  const [flightLayers, setFlightLayers] = useState(true);
+  const [lastAction, setLastAction] = useState("");
+  const toastTimer = useRef(null);
+
   useEffect(() => {
+    const root = document.documentElement;
+    const readSafe = (name) => parseFloat(getComputedStyle(root).getPropertyValue(name)) || 0;
     const measure = () => {
-      const el = rootRef.current;
-      const w = el && el.clientWidth > 0 ? el.clientWidth : window.innerWidth;
-      const h = window.visualViewport?.height || window.innerHeight;
-      setVp({ w, h });
+      const vv = window.visualViewport;
+      const w = vv && vv.width > 0 ? vv.width : window.innerWidth;
+      const height = vv && vv.height > 0 ? vv.height : window.innerHeight;
+      setVp({ w, h: height, top: readSafe("--safe-top"), right: readSafe("--safe-right"), bottom: readSafe("--safe-bottom"), left: readSafe("--safe-left") });
+    };
+    const delayedMeasure = () => {
+      measure();
+      [80, 250, 600, 1000].forEach((delay) => window.setTimeout(measure, delay));
+    };
+    const tick = () => {
+      const now = new Date();
+      setClock(now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }));
     };
     measure();
-    window.addEventListener("resize", measure);
-    window.visualViewport?.addEventListener("resize", measure);
-    const tick = () => {
-      const n = /* @__PURE__ */ new Date();
-      let hh = n.getHours();
-      const mm = n.getMinutes();
-      const ap = hh >= 12 ? "PM" : "AM";
-      hh = hh % 12 || 12;
-      setClock(hh + ":" + (mm < 10 ? "0" : "") + mm);
-      setAutoNight(tucsonIsNight(n));
-    };
     tick();
-    const id = window.setInterval(tick, 15e3);
+    const clockId = window.setInterval(tick, 15000);
+    window.addEventListener("resize", measure);
+    window.addEventListener("orientationchange", delayedMeasure);
+    if (window.visualViewport) window.visualViewport.addEventListener("resize", measure);
     return () => {
+      window.clearInterval(clockId);
       window.removeEventListener("resize", measure);
-      window.visualViewport?.removeEventListener("resize", measure);
-      window.clearInterval(id);
+      window.removeEventListener("orientationchange", delayedMeasure);
+      if (window.visualViewport) window.visualViewport.removeEventListener("resize", measure);
+      if (toastTimer.current) window.clearTimeout(toastTimer.current);
     };
   }, []);
+
+  const notify = (message) => {
+    setToast(message);
+    if (toastTimer.current) window.clearTimeout(toastTimer.current);
+    toastTimer.current = window.setTimeout(() => setToast(""), 2200);
+  };
+  const autoNight = new Date().getHours() < 7 || new Date().getHours() >= 19;
   const night = mode === "auto" ? autoNight : mode === "dark";
-  const c = palette(night);
-  const portrait = vp.h > vp.w;
-  const scale = portrait ? vp.w / PANEL_W : Math.min(vp.w / PANEL_W, vp.h / PANEL_H);
-  const showToast = (t) => {
-    setToast(t);
-    window.setTimeout(() => setToast(""), 2200);
+  const colors = !night
+    ? { bg: "#f3f5f9", card: "#fff", sheet: "#fff", edge: "#d9dfea", text: "#14213d", muted: "#5c6b85", idle: "#e2e8f0" }
+    : { bg: "#0b1220", card: "#18233c", sheet: "#111a2e", edge: "#243252", text: "#e6eaf2", muted: "#8c97ad", idle: "#1e293b" };
+  const landscape = vp.w >= vp.h;
+  const availableW = Math.max(1, vp.w - vp.left - vp.right);
+  const availableH = Math.max(1, vp.h - vp.top - vp.bottom);
+  const scale = landscape ? availableH / 600 : Math.min(availableW / 1024, availableH / 600);
+  const logicalW = availableW / scale;
+  const canvasStyle = {
+    width: logicalW,
+    height: 600,
+    transform: "scale(" + scale + ")",
+    background: colors.bg,
+    color: colors.text,
+    "--bg": colors.bg,
+    "--surface": colors.card,
+    "--sheet-card": colors.sheet,
+    "--edge": colors.edge,
+    "--text": colors.text,
+    "--muted": colors.muted,
+    "--idle": colors.idle
   };
-  const tapGarageGate = (name) => {
-    if (ggTimer.current !== null) window.clearTimeout(ggTimer.current);
-    if (ggArmed === name) {
-      setGgArmed("");
-      showToast(name + " bridge not connected yet");
-      return;
-    }
-    setGgArmed(name);
-    ggTimer.current = window.setTimeout(() => setGgArmed(""), 3e3);
-  };
-  const runScene = (name) => {
-    setUndo(name);
-    if (undoTimer.current !== null) window.clearTimeout(undoTimer.current);
-    undoTimer.current = window.setTimeout(() => setUndo(""), 5e3);
-  };
-  const abs = (x, y, w, h) => ({ position: "absolute", left: x, top: y, width: w, height: h, boxSizing: "border-box" });
-  const btnReset = { border: "none", padding: 0, margin: 0, font: "inherit", cursor: "pointer", WebkitTapHighlightColor: "transparent" };
-  const pill = (x, y, w, h) => ({
-    ...abs(x, y, w, h),
-    ...btnReset,
-    borderRadius: 16,
-    background: c.pill,
-    color: c.text,
-    border: "1px solid " + c.border,
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    fontSize: 24
-  });
-  const card = (x, y, w, h) => ({
-    ...abs(x, y, w, h),
-    ...btnReset,
-    borderRadius: 16,
-    background: c.card,
-    color: c.text,
-    border: "1px solid " + c.border,
-    textAlign: "left",
-    padding: "12px 14px",
-    display: "flex",
-    flexDirection: "column",
-    justifyContent: "space-between",
-    overflow: "hidden"
-  });
-  const blue = { ...btnReset, borderRadius: 12, background: "#2F9BFF", color: "#FFFFFF", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 20 };
-  const sheetBg = night ? "#0B1220" : "#F3F5F9";
-  const sheetText = night ? "#F1F5F9" : "#14213D";
-  const sheetMuted = night ? "#94A3B8" : "#5C6B85";
-  const innerCard = night ? "#111A2E" : "#FFFFFF";
-  const innerBorder = night ? "#24344D" : "#D9DFEA";
-  const closeBtn = (label, w) => /* @__PURE__ */ React.createElement(
-    "button",
-    {
-      type: "button",
-      onClick: () => setSheet(null),
-      style: { ...btnReset, position: "absolute", right: 16, top: 12, width: w, height: 48, borderRadius: 12, background: night ? "#1E293B" : "#E2E8F0", color: sheetText, fontSize: 22 }
-    },
-    label
+  const button = (label, action, style, className = "demo-btn") =>
+    h("button", { type: "button", className, onClick: action, style }, label);
+  const cardStyle = (extra = {}) => ({ borderColor: colors.edge, background: colors.card, color: colors.text, ...extra });
+  const sheetCard = (extra = {}) => ({ borderColor: colors.edge, background: colors.sheet, color: colors.text, ...extra });
+  const body = (title, children) => h("section", { className: "demo-sheet" },
+    h("div", { className: "demo-sheet-title" }, title),
+    button("Close", () => setSheet(""), { position: "absolute", right: 24, top: 12, height: 48, minWidth: 68, padding: "0 14px", background: colors.idle, color: colors.text, borderColor: colors.edge, zIndex: 2 }),
+    h("div", { className: "demo-sheet-body" }, children)
   );
-  const sheetFrame = (title, body, closeLabel = "X", closeW = 60) => /* @__PURE__ */ React.createElement("div", { style: { ...abs(0, 0, PANEL_W, PANEL_H), background: sheetBg, color: sheetText, overflow: "hidden" } }, /* @__PURE__ */ React.createElement("div", { style: { position: "absolute", left: 24, top: 16, fontSize: 30, whiteSpace: "nowrap" } }, title), closeBtn(closeLabel, closeW), body);
-  const cardBox = (x, y, w, h) => ({
-    ...abs(x, y, w, h),
-    borderRadius: 16,
-    background: innerCard,
-    border: "1px solid " + innerBorder,
-    padding: 18,
-    overflow: "hidden"
-  });
-  const kicker = (t) => /* @__PURE__ */ React.createElement("div", { style: { color: "#38BDF8", fontSize: 18, letterSpacing: 0.5, marginBottom: 14 } }, t);
-  return /* @__PURE__ */ React.createElement(
-    "div",
-    {
-      ref: rootRef,
-      style: {
-        width: "100%",
-        minHeight: "100vh",
-        background: portrait ? "#000" : "#000",
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        justifyContent: portrait ? "flex-start" : "center",
-        overflow: "hidden",
-        fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
-      }
-    },
-    /* @__PURE__ */ React.createElement("div", { style: { width: Math.round(PANEL_W * scale), height: Math.round(PANEL_H * scale), position: "relative", overflow: "hidden", flex: "0 0 auto" } }, /* @__PURE__ */ React.createElement(
-      "div",
-      {
-        style: {
-          width: PANEL_W,
-          height: PANEL_H,
-          position: "absolute",
-          left: 0,
-          top: 0,
-          transform: "scale(" + scale + ")",
-          transformOrigin: "top left",
-          background: c.bg,
-          color: c.text,
-          overflow: "hidden",
-          userSelect: "none"
-        }
-      },
-      /* @__PURE__ */ React.createElement("button", { type: "button", style: pill(16, 8, 150, 56) }, clock || "12:00"),
-      /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => setSheet("weather"), style: pill(178, 8, 250, 56) }, "62\xB0 Clear"),
-      /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => setMode(night ? "light" : "dark"), style: pill(440, 8, 110, 56) }, night ? "Night" : "Day"),
-      /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => setSheet("settings"), style: { ...pill(744, 8, 156, 56), gap: 10 } }, /* @__PURE__ */ React.createElement(Gear, { color: c.text }), /* @__PURE__ */ React.createElement("span", null, "Settings")),
-      /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => setSheet("voice"), style: pill(912, 8, 96, 56) }, "Talk"),
-      /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => setSheet("climate"), style: card(16, 84, 240, 136) }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 21 } }, "Climate - Ecobee"), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 20, color: c.muted, lineHeight: 1.2 } }, "Home Assistant not linked")),
-      /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => setSheet("shutters"), style: card(16, 228, 240, 140) }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 21 } }, "Shutters + Fan"), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 20, color: c.muted, lineHeight: 1.2 } }, "RF bridge not connected")),
-      /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => setSheet("cameras"), style: card(16, 376, 240, 140) }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 21 } }, "Cameras"), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 20, color: c.muted, lineHeight: 1.25 } }, "Ring + Eufy", /* @__PURE__ */ React.createElement("br", null), "Tap to view")),
-      /* @__PURE__ */ React.createElement(
-        "button",
-        {
-          type: "button",
-          onClick: () => setSheet("weather"),
-          style: { ...abs(272, 84, 484, 432), ...btnReset, borderRadius: 18, background: night ? "linear-gradient(160deg,#0B1B3A,#123A78)" : "linear-gradient(160deg,#1D63B8,#2F80ED)", color: "#FFFFFF", textAlign: "left", overflow: "hidden" }
-        },
-        /* @__PURE__ */ React.createElement("div", { style: { position: "absolute", left: 20, top: 16, fontSize: 20, letterSpacing: 3 } }, "TUCSON WEATHER"),
-        /* @__PURE__ */ React.createElement("div", { style: { position: "absolute", left: 20, top: 62, fontSize: 96, fontWeight: 300, lineHeight: 1 } }, "62\xB0"),
-        /* @__PURE__ */ React.createElement("div", { style: { position: "absolute", left: 236, top: 78, fontSize: 30 } }, "Clear"),
-        /* @__PURE__ */ React.createElement("div", { style: { position: "absolute", left: 236, top: 120, fontSize: 20 } }, "Feels 55\xB0\xA0\xA0 H:69\xB0\xA0 L:40\xB0"),
-        /* @__PURE__ */ React.createElement("div", { style: { position: "absolute", left: 20, top: 196, fontSize: 20 } }, "Humidity 19%\xA0\xA0\xA0 Wind 4 mph\xA0\xA0\xA0 UV 4"),
-        /* @__PURE__ */ React.createElement("div", { style: { position: "absolute", left: 20, top: 236, width: 444, height: 84, borderRadius: 14, background: "rgba(5,12,30,0.82)", display: "flex" } }, HOME_HOURS.map((h) => /* @__PURE__ */ React.createElement("div", { key: h.t, style: { flex: 1, textAlign: "center", paddingTop: 12 } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 19 } }, h.t), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 20, marginTop: 6 } }, h.v)))),
-        /* @__PURE__ */ React.createElement("div", { style: { position: "absolute", left: 20, top: 334, fontSize: 20 } }, "No monsoon / dust alerts"),
-        /* @__PURE__ */ React.createElement("div", { style: { position: "absolute", left: 20, top: 382, fontSize: 21 } }, "Hourly | 5-day | Radar\xA0\xA0>")
+  const kicker = (text) => h("div", { className: "demo-kicker" }, text);
+  const homeCard = (title, value, action, extra = {}) =>
+    h("button", { type: "button", className: "demo-btn", onClick: action, style: { ...cardStyle(), textAlign: "left", padding: "12px 14px", display: "flex", flexDirection: "column", justifyContent: "space-between", width: "100%", minHeight: 0, ...extra } },
+      h("span", { style: { fontSize: 20, lineHeight: 1.15 } }, title),
+      h("span", { style: { fontSize: 18, lineHeight: 1.2, color: colors.muted } }, value)
+    );
+  const sampleEvents = [
+    ["9:30 AM", "Water the balcony plants"],
+    ["1:00 PM", "Quiet hour"],
+    ["4:30 PM", "Prepare a simple dinner"]
+  ];
+  const guestPattern = (r, c) => {
+    const finder = (x, y) => {
+      if (x < 0 || y < 0 || x >= 7 || y >= 7) return null;
+      return x === 0 || y === 0 || x === 6 || y === 6 || (x >= 2 && x <= 4 && y >= 2 && y <= 4);
+    };
+    for (const [x0, y0] of [[0, 0], [14, 0], [0, 14]]) {
+      const value = finder(c - x0, r - y0);
+      if (value !== null) return value;
+    }
+    if ((r < 8 && c < 8) || (r < 8 && c > 12) || (r > 12 && c < 8)) return false;
+    return ((r * 13 + c * 7 + r * c + guestQr * 3) % 7) < 3;
+  };
+  const qr = h("svg", { className: "demo-qr", viewBox: "0 0 21 21", role: "img", "aria-label": "Sample guest Wi-Fi QR pattern" },
+    h("rect", { width: 21, height: 21, fill: "#fff" }),
+    Array.from({ length: 441 }, (_, i) => {
+      const row = Math.floor(i / 21);
+      const column = i % 21;
+      return guestPattern(row, column) && h("rect", { key: i, x: column, y: row, width: 1, height: 1, fill: "#111" });
+    })
+  );
+  const cameraTile = (name, index, large = false) =>
+    h("button", { type: "button", className: "demo-btn", onClick: () => { setSelectedCam(index); notify(name + " view selected"); }, style: { ...cardStyle(), padding: 10, display: "flex", flexDirection: "column", gap: 8, textAlign: "left", minHeight: 0 } },
+      h("div", { className: "demo-scene", style: { flex: 1, width: "100%", minHeight: large ? 230 : 86, background: index % 2 ? "linear-gradient(#728ca3 0 52%,#66735b 52% 100%)" : undefined } },
+        h("span", { style: { position: "absolute", left: "48%", top: "56%", width: 28, height: 22, background: "#545b5c", borderRadius: 3, boxShadow: "0 -14px 0 -7px #26353d" } }),
+        h("span", { style: { position: "absolute", left: 10, top: 8, padding: "3px 7px", borderRadius: 5, color: "#fff", background: "#0008", fontSize: 13 } }, "DEMO FEED")
       ),
-      /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => setSheet("today"), style: card(772, 84, 236, 102) }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 21, lineHeight: 1.2 } }, "Today / Calendar / Deliveries"), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 20, color: c.muted } }, "No events")),
-      /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => setSheet("flight"), style: card(772, 194, 236, 102) }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 21 } }, "Flight-Web Radar"), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 20, color: c.muted } }, "64 aircraft, 25 NM")),
-      /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => setSheet("today"), style: card(772, 304, 236, 102) }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 21 } }, "Trash / A-C Filter"), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 20, color: c.muted } }, "Reminders")),
-      /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => setSheet("guest"), style: card(772, 414, 236, 102) }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 21 } }, "Guest Wi-Fi QR"), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 20, color: c.muted } }, "Guest")),
-      ["Garage", "Gate"].map((g, i) => /* @__PURE__ */ React.createElement("button", { key: g, type: "button", onClick: () => tapGarageGate(g), style: { ...card(16 + i * 220, 530, 212, 64), background: ggArmed === g ? "#E08A00" : c.card, color: ggArmed === g ? "#14213D" : c.text, alignItems: "flex-start", justifyContent: "space-between", padding: "8px 10px" } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 20, whiteSpace: "nowrap" } }, g), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 15, whiteSpace: "nowrap", color: ggArmed === g ? "#14213D" : c.muted } }, ggArmed === g ? "Tap again to operate" : "Bridge not connected"))),
-      ["Leaving Home", "I'm Home", "Good Night"].map((s, i) => /* @__PURE__ */ React.createElement("button", { key: s, type: "button", onClick: () => runScene(s), style: { ...pill([456, 644, 828][i], 530, [180, 176, 180][i], 64), justifyContent: "flex-start", paddingLeft: 14, fontSize: 20, whiteSpace: "nowrap" } }, s)),
-      undo && /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => setUndo(""), style: { ...abs(212, 528, 600, 68), ...btnReset, borderRadius: 16, background: "#F5A524", color: "#14213D", display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 24px", fontSize: 24 } }, /* @__PURE__ */ React.createElement("span", null, undo, " in 5 s"), /* @__PURE__ */ React.createElement("span", { style: { fontWeight: 700 } }, "UNDO")),
-      sheet === "climate" && sheetFrame("Climate - Ecobee", [
-        /* @__PURE__ */ React.createElement("div", { key: "a", style: cardBox(24, 84, 480, 492) }, kicker("CURRENT TEMPERATURE"), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 56 } }, "--\xB0"), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 22, marginTop: 10, color: sheetMuted } }, "Mode: --\xA0\xA0|\xA0\xA0Ecobee offline"), /* @__PURE__ */ React.createElement("div", { style: { color: "#38BDF8", fontSize: 18, marginTop: 40, marginBottom: 14 } }, "HVAC MODE"), /* @__PURE__ */ React.createElement("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 14 } }, ["Cool", "Heat", "Auto", "Off"].map((m) => /* @__PURE__ */ React.createElement("button", { key: m, type: "button", onClick: () => setHvac(m), style: { ...blue, height: 76, background: hvac === m ? "#1D6FE0" : "#2F9BFF", fontSize: 24 } }, m)))),
-        /* @__PURE__ */ React.createElement("div", { key: "b", style: cardBox(520, 84, 480, 492) }, kicker("TARGET SETPOINT"), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 60 } }, /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => setSetpoint(setpoint - 1), style: { ...blue, width: 120, height: 90, fontSize: 40 } }, "-"), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 64 } }, setpoint, "\xB0"), /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => setSetpoint(setpoint + 1), style: { ...blue, width: 120, height: 90, fontSize: 40 } }, "+")), /* @__PURE__ */ React.createElement("div", { style: { marginTop: 70, textAlign: "center", fontSize: 22, color: sheetMuted, lineHeight: 1.4 } }, "Home Assistant not linked.", /* @__PURE__ */ React.createElement("br", null), "Add HA token in Setup to control Ecobee."))
-      ]),
-      sheet === "shutters" && /* @__PURE__ */ React.createElement("div", { style: { ...abs(0, 0, PANEL_W, PANEL_H), background: sheetBg, color: sheetText, overflow: "hidden" } }, /* @__PURE__ */ React.createElement("div", { style: { position: "absolute", left: 24, top: 18, fontSize: 30, whiteSpace: "nowrap" } }, "Shutters + Ceiling Fan"), /* @__PURE__ */ React.createElement("div", { style: { position: "absolute", left: 392, top: 12, width: 330, height: 50, borderRadius: 14, border: "2px solid #8A6D1B", background: night ? "#2A2410" : "#FFF6DC", color: "#D9A514", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 20 } }, "RF bridge not connected"), /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => setSheet("settings"), style: { ...blue, position: "absolute", left: 740, top: 12, width: 190, height: 50 } }, "Setup"), closeBtn("X", 60), /* @__PURE__ */ React.createElement("div", { style: { position: "absolute", left: 24, top: 76, fontSize: 20 } }, "Tap a shutter or fan button | Setup records each shutter's open/close time"), SHUTTERS.map((name, r) => /* @__PURE__ */ React.createElement("div", { key: name }, /* @__PURE__ */ React.createElement("div", { style: { position: "absolute", left: 24, top: 116 + r * 54, width: 170, fontSize: 20 } }, name, /* @__PURE__ */ React.createElement("div", { style: { color: sheetMuted, fontSize: 18 } }, "--")), SHUTTER_BTNS.map((b, i) => /* @__PURE__ */ React.createElement("button", { key: b, type: "button", onClick: () => showToast("RF bridge not connected"), style: { ...blue, position: "absolute", left: 206 + i * 114, top: 112 + r * 54, width: 106, height: 46 } }, b)))), /* @__PURE__ */ React.createElement("div", { style: { position: "absolute", left: 24, top: 444, color: "#38BDF8", fontSize: 20 } }, "MINKAAIRE CEILING FAN (304 MHZ)"), FAN_BTNS.map((b, i) => /* @__PURE__ */ React.createElement("button", { key: b, type: "button", onClick: () => showToast("RF bridge not connected"), style: { ...blue, position: "absolute", left: 24 + i * 164, top: 482, width: 152, height: 64, fontSize: 22 } }, b))),
-      sheet === "cameras" && sheetFrame("Live Cameras - Ring + Eufy", [
-        /* @__PURE__ */ React.createElement("div", { key: "v", style: { ...abs(24, 84, 720, 492), borderRadius: 16, background: night ? "#070C16" : "#E5E9F0", border: "1px solid " + innerBorder } }, /* @__PURE__ */ React.createElement("div", { style: { position: "absolute", left: 16, bottom: 16, fontSize: 18, color: sheetMuted } }, "No camera image")),
-        /* @__PURE__ */ React.createElement("div", { key: "f", style: cardBox(760, 84, 240, 492) }, kicker("CAMERA FEEDS"), /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => showToast("Home Assistant not linked"), style: { ...blue, position: "absolute", left: 16, bottom: 16, width: 208, height: 64, fontSize: 24 } }, "Refresh"))
-      ]),
-      sheet === "today" && sheetFrame("Today / Calendar / Deliveries", [
-        /* @__PURE__ */ React.createElement("div", { key: "c", style: cardBox(24, 84, 560, 492) }, kicker("ICLOUD CALENDAR"), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 24, marginBottom: 22 } }, "No events synced yet."), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 22, color: sheetMuted, lineHeight: 1.35, width: 420 } }, "Link Home Assistant in Setup to display your iCloud Calendar.")),
-        /* @__PURE__ */ React.createElement("div", { key: "p", style: cardBox(600, 84, 400, 238) }, kicker("PACKAGES & MAIL"), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 22, lineHeight: 1.35 } }, "Link Home Assistant in Setup to track packages & mail.")),
-        /* @__PURE__ */ React.createElement("div", { key: "t", style: cardBox(600, 338, 400, 238) }, kicker("TRASH DAY & A/C FILTER"), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 22 } }, "No trash or A/C filter alerts today."))
-      ]),
-      sheet === "guest" && sheetFrame("Guest Wi-Fi", [
-        /* @__PURE__ */ React.createElement("div", { key: "g", style: { ...cardBox(180, 130, 664, 330) } }, kicker("GUEST WI-FI"), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 32, marginBottom: 20 } }, "Guest Wi-Fi Not Configured"), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 22, color: sheetMuted, lineHeight: 1.35 } }, "Set a Guest Wi-Fi password in Setup (or link Home Assistant) to generate a scannable QR code."), /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => setSheet("settings"), style: { ...blue, position: "absolute", left: 18, bottom: 22, width: 220, height: 64, fontSize: 24 } }, "Open Setup"))
-      ]),
-      sheet === "weather" && /* @__PURE__ */ React.createElement("div", { style: { ...abs(0, 0, PANEL_W, PANEL_H), background: "linear-gradient(180deg,#0A1A3A 0%,#07122A 100%)", color: "#F1F5F9", overflow: "hidden" } }, /* @__PURE__ */ React.createElement("div", { style: { position: "absolute", left: 16, top: 8, fontSize: 28 } }, "Tucson"), /* @__PURE__ */ React.createElement("div", { style: { position: "absolute", left: 146, top: 14, fontSize: 20 } }, "No monsoon / dust alerts"), closeBtn("X", 60), /* @__PURE__ */ React.createElement("div", { style: { position: "absolute", left: 16, top: 40, fontSize: 50, lineHeight: 1.1 } }, "64\xB0"), /* @__PURE__ */ React.createElement("div", { style: { position: "absolute", left: 166, top: 52, fontSize: 28 } }, "Clear"), /* @__PURE__ */ React.createElement("div", { style: { ...abs(16, 128, 968, 114), borderRadius: 14, border: "1px solid #6B8CC7", background: "rgba(8,20,48,0.6)", padding: "8px 8px" } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 20, letterSpacing: 0.5 } }, "HOURLY FORECAST"), /* @__PURE__ */ React.createElement("div", { style: { display: "flex", marginTop: 6 } }, HOURS.map((h) => /* @__PURE__ */ React.createElement("div", { key: h.t, style: { flex: 1 } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 20 } }, h.t), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 20, marginTop: 8 } }, h.v))))), METRICS.map((m, i) => /* @__PURE__ */ React.createElement("div", { key: m.k, style: { ...abs(16 + i * 162, 250, 154, 64), borderRadius: 12, border: "1px solid #6B8CC7", background: "rgba(8,20,48,0.6)", padding: "6px 10px" } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 17, whiteSpace: "nowrap" } }, m.k), /* @__PURE__ */ React.createElement("div", { style: { fontSize: 22, marginTop: 2, whiteSpace: "nowrap" } }, m.v))), /* @__PURE__ */ React.createElement("div", { style: { ...abs(16, 322, 470, 246), borderRadius: 14, border: "1px solid #6B8CC7", background: "rgba(8,20,48,0.6)", padding: "8px 12px" } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 20 } }, "5-DAY FORECAST"), DAYS.map((d, i) => {
-        const x0 = (d.lo - WEEK_LO) / (WEEK_HI - WEEK_LO) * 204;
-        const x1 = (d.hi - WEEK_LO) / (WEEK_HI - WEEK_LO) * 204;
-        const xn = d.now === null ? null : (d.now - WEEK_LO) / (WEEK_HI - WEEK_LO) * 204;
-        return /* @__PURE__ */ React.createElement("div", { key: d.d, style: { position: "absolute", left: 12, right: 12, top: 38 + i * 40, height: 32 } }, /* @__PURE__ */ React.createElement("div", { style: { position: "absolute", left: 0, top: 3, fontSize: 20 } }, d.d), /* @__PURE__ */ React.createElement("div", { style: { position: "absolute", left: 76, top: 3 } }, /* @__PURE__ */ React.createElement(DayIcon, { kind: d.icon })), /* @__PURE__ */ React.createElement("div", { style: { position: "absolute", left: 112, top: 3, width: 44, textAlign: "right", fontSize: 20, color: "#C7D2E5" } }, d.lo, "\xB0"), /* @__PURE__ */ React.createElement("div", { style: { position: "absolute", left: 168, top: 12, width: 204, height: 7, borderRadius: 4, background: "rgba(148,163,184,0.35)" } }), /* @__PURE__ */ React.createElement("div", { style: { position: "absolute", left: 168 + x0, top: 12, width: x1 - x0, height: 7, borderRadius: 4, background: "linear-gradient(90deg,#5AC8FA,#FFD60A,#FF9F0A)" } }), xn !== null && /* @__PURE__ */ React.createElement("div", { style: { position: "absolute", left: 168 + xn - 5, top: 10, width: 11, height: 11, borderRadius: 6, background: "#FFFFFF", border: "2px solid #0A1A3A", boxSizing: "border-box" } }), /* @__PURE__ */ React.createElement("div", { style: { position: "absolute", right: 4, top: 3, fontSize: 20 } }, d.hi, "\xB0"));
-      })), /* @__PURE__ */ React.createElement("div", { style: { ...abs(502, 322, 482, 246), borderRadius: 14, border: "1px solid #6B8CC7", background: "rgba(8,20,48,0.6)", overflow: "hidden" } }, /* @__PURE__ */ React.createElement("div", { style: { position: "absolute", left: 12, top: 8, fontSize: 20 } }, "RADAR + CLOUDS"), /* @__PURE__ */ React.createElement("div", { style: { position: "absolute", right: 12, top: 8, fontSize: 20 } }, "Radar 12:40 PM"), /* @__PURE__ */ React.createElement("div", { style: { position: "absolute", left: 12, top: 44, width: 458, height: 166, borderRadius: 4, overflow: "hidden", background: "#A8845F" } }, /* @__PURE__ */ React.createElement("svg", { width: "458", height: "166", viewBox: "0 0 458 166", style: { position: "absolute", left: 0, top: 0 }, "aria-hidden": "true" }, /* @__PURE__ */ React.createElement("rect", { width: "458", height: "166", fill: "#B08C68" }), /* @__PURE__ */ React.createElement("path", { d: "M0 0 H120 C110 40 90 60 60 70 C30 80 20 110 0 120 Z", fill: "#8C6A4A" }), /* @__PURE__ */ React.createElement("path", { d: "M300 0 H458 V70 C420 60 380 80 350 60 C320 40 310 20 300 0 Z", fill: "#6E5038" }), /* @__PURE__ */ React.createElement("path", { d: "M330 20 C360 10 400 30 440 22 C450 50 420 62 390 56 C360 50 330 44 330 20 Z", fill: "#5A4030", opacity: "0.7" }), /* @__PURE__ */ React.createElement("path", { d: "M0 120 C30 112 60 130 70 166 H0 Z", fill: "#2F4F5A" }), /* @__PURE__ */ React.createElement("path", { d: "M20 128 C40 124 56 140 60 166 H30 Z", fill: "#27454F" }), /* @__PURE__ */ React.createElement("path", { d: "M150 70 C200 60 250 80 300 72 C330 90 300 120 250 118 C200 116 150 100 150 70 Z", fill: "#9C7856", opacity: "0.8" }), /* @__PURE__ */ React.createElement("path", { d: "M180 20 C220 10 260 24 290 18 C300 40 270 52 230 48 C200 46 180 36 180 20 Z", fill: "#7A5A40", opacity: "0.6" }), /* @__PURE__ */ React.createElement("circle", { cx: "236", cy: "84", r: "6", fill: "none", stroke: "#FFD60A", strokeWidth: "3" })), /* @__PURE__ */ React.createElement("div", { style: { position: "absolute", left: 0, right: 0, bottom: 6, textAlign: "center", fontSize: 16, color: "#FFFFFF", textShadow: "0 1px 3px #000" } }, "Live on board")), /* @__PURE__ */ React.createElement("div", { style: { position: "absolute", left: 12, bottom: 6, fontSize: 18 } }, "RainViewer / NASA GIBS"))),
-      sheet === "voice" && /* @__PURE__ */ React.createElement("div", { style: { ...abs(0, 0, PANEL_W, PANEL_H), background: "rgba(0,0,0,0.72)" } }, /* @__PURE__ */ React.createElement("div", { style: { ...abs(172, 140, 680, 320), borderRadius: 18, background: "#111A2E", border: "1px solid #24344D", color: "#F1F5F9" } }, /* @__PURE__ */ React.createElement("div", { style: { position: "absolute", left: 28, top: 26, fontSize: 30 } }, "Listening (push-to-talk)"), /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => setSheet(null), style: { ...btnReset, position: "absolute", right: 16, top: 16, width: 60, height: 48, borderRadius: 12, background: "#1E293B", color: "#F1F5F9", fontSize: 22 } }, "X"), /* @__PURE__ */ React.createElement("div", { style: { position: "absolute", left: 28, top: 84, fontSize: 21, color: "#CBD5E1" } }, "Ask a question, check a fact, do math, or control the house"))),
-      sheet === "flight" && /* @__PURE__ */ React.createElement("div", { style: { ...abs(0, 0, PANEL_W, PANEL_H), background: night ? "#0B1220" : "#F1F2FA", color: night ? "#E6EAF2" : "#14213D", overflow: "hidden" } }, ["< HOME", "FIND", "ALERT", "EMRG", "WX"].map((b, i) => /* @__PURE__ */ React.createElement("button", { key: b, type: "button", onClick: () => i === 0 ? setSheet(null) : void 0, style: { ...pill(12 + i * 112, 8, 104, 52), fontSize: 18 } }, b)), /* @__PURE__ */ React.createElement("button", { type: "button", style: { ...pill(572, 8, 52, 52), fontSize: 24 } }, "-"), /* @__PURE__ */ React.createElement("div", { style: { ...abs(630, 8, 110, 52), display: "flex", alignItems: "center", justifyContent: "center", fontSize: 20 } }, "25 NM"), /* @__PURE__ */ React.createElement("button", { type: "button", style: { ...pill(746, 8, 52, 52), fontSize: 24 } }, "+"), /* @__PURE__ */ React.createElement("button", { type: "button", style: { ...pill(806, 8, 96, 52), fontSize: 18 } }, "ALT"), /* @__PURE__ */ React.createElement("button", { type: "button", style: { ...pill(910, 8, 102, 52), fontSize: 18 } }, "Layers"), [460, 340, 230, 120].map((d, i) => /* @__PURE__ */ React.createElement("div", { key: d, style: { position: "absolute", left: 372 - d / 2, top: 330 - d / 2, width: d, height: d, borderRadius: d, border: "3px solid " + ["#1F9E8F", "#1E8C86", "#4F5BD5", "#2F80ED"][i], boxSizing: "border-box" } })), [{ n: "KAVO", x: 250, y: 150 }, { n: "KDMA", x: 470, y: 290 }, { n: "KRYN", x: 290, y: 330 }, { n: "KTUS", x: 420, y: 345 }].map((a) => /* @__PURE__ */ React.createElement("div", { key: a.n, style: { position: "absolute", left: a.x, top: a.y, fontSize: 16, display: "flex", alignItems: "center", gap: 4 } }, /* @__PURE__ */ React.createElement("span", { style: { width: 7, height: 7, background: "#2F80ED", display: "inline-block" } }), a.n)), /* @__PURE__ */ React.createElement("div", { style: { ...abs(752, 72, 260, 516), borderRadius: 14, background: night ? "#111A2E" : "#FFFFFF", border: "1px solid " + c.border, padding: 12 } }, /* @__PURE__ */ React.createElement("div", { style: { fontSize: 18 } }, "Aircraft"), /* @__PURE__ */ React.createElement("div", { style: { ...abs(12, 150, 236, 48), borderRadius: 10, background: night ? "#18233C" : "#F8FAFC", border: "1px solid " + c.border, display: "flex", alignItems: "center", paddingLeft: 10, fontSize: 17 } }, "FIND off"), ["KTUS", "KDMA", "KRYN"].map((a, i) => /* @__PURE__ */ React.createElement("div", { key: a, style: { ...abs(12 + i * 80, 206, 74, 48), borderRadius: 10, background: i === 0 ? "#2F80ED" : night ? "#18233C" : "#FFFFFF", color: i === 0 ? "#FFF" : c.text, border: "1px solid " + c.border, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 17 } }, a)), ["METAR", "TAF", "ATIS", "ASOS", "AWOS"].map((a, i) => /* @__PURE__ */ React.createElement("div", { key: a, style: { ...abs(12 + i * 48, 260, 44, 48), borderRadius: 10, background: i === 0 ? "#2F80ED" : night ? "#18233C" : "#FFFFFF", color: i === 0 ? "#FFF" : c.text, border: "1px solid " + c.border, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 14 } }, a)), /* @__PURE__ */ React.createElement("div", { style: { ...abs(12, 316, 236, 130), borderRadius: 10, background: night ? "#18233C" : "#FFFFFF", border: "1px solid " + c.border, padding: 8, fontSize: 15 } }, "METAR", /* @__PURE__ */ React.createElement("div", { style: { marginTop: 40, fontSize: 14, lineHeight: 1.3 } }, "METAR KTUS 271753Z 18004KT 10SM CLR 15/M08 A3022 RMK AO2 SLP216 T01501083 10150 21006 58003")))),
-      sheet === "settings" && /* @__PURE__ */ React.createElement("div", { style: { ...abs(0, 0, PANEL_W, PANEL_H), background: sheetBg, color: sheetText, overflow: "hidden" } }, /* @__PURE__ */ React.createElement("div", { style: { position: "absolute", left: 24, top: 14, fontSize: 30 } }, "Settings"), /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => setSheet(null), style: { ...btnReset, position: "absolute", left: 856, top: 12, width: 144, height: 48, borderRadius: 14, background: night ? "#1E293B" : "#E2E8F0", color: sheetText, fontSize: 20 } }, "Close"), /* @__PURE__ */ React.createElement("div", { style: { position: "absolute", left: 24, top: 76, fontSize: 22 } }, "Display Mode"), ["light", "dark", "auto"].map((m, i) => /* @__PURE__ */ React.createElement(
-        "button",
-        {
-          key: m,
-          type: "button",
-          onClick: () => setMode(m),
-          style: { ...btnReset, position: "absolute", left: 200 + i * 150, top: 62, width: 138, height: 52, borderRadius: 14, background: mode === m ? "#2563EB" : night ? "#1E293B" : "#E2E8F0", color: mode === m ? "#FFFFFF" : sheetText, fontSize: 20 }
-        },
-        m === "light" ? "Light" : m === "dark" ? "Dark" : "Auto"
-      )), /* @__PURE__ */ React.createElement("div", { style: { position: "absolute", left: 24, top: 128, fontSize: 20, color: sheetMuted } }, "Wi-Fi: connected\xA0\xA0\xA0\xA0Home Assistant: not linked"), ["Wi-Fi network", "Home Assistant URL"].map((p, i) => /* @__PURE__ */ React.createElement("div", { key: p, style: { ...abs(24, 160 + i * 56, 620, 48), borderRadius: 10, background: night ? "#141E30" : "#FFFFFF", border: "1px solid " + innerBorder, color: sheetMuted, display: "flex", alignItems: "center", paddingLeft: 14, fontSize: 20 } }, p)), /* @__PURE__ */ React.createElement("div", { style: { ...abs(24, 272, 620, 48), borderRadius: 10, background: night ? "#141E30" : "#FFFFFF", border: "1px solid " + innerBorder, color: sheetMuted, display: "flex", alignItems: "center", paddingLeft: 14, fontSize: 20 } }, "Guest Wi-Fi QR: not configured"), /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => showToast("Saved on the board only"), style: { ...blue, position: "absolute", left: 676, top: 160, width: 324, height: 56 } }, "Save & Connect"), /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => setSheet(null), style: { ...btnReset, position: "absolute", left: 676, top: 228, width: 324, height: 56, borderRadius: 14, background: night ? "#334155" : "#CBD5E1", color: sheetText, fontSize: 20 } }, "Dismiss Setup Button"), /* @__PURE__ */ React.createElement("button", { type: "button", onClick: () => setSheet("shutters"), style: { ...blue, position: "absolute", left: 676, top: 296, width: 324, height: 56 } }, "Shutter Calibration"), /* @__PURE__ */ React.createElement("div", { style: { position: "absolute", left: 24, top: 392, width: 960, fontSize: 20, color: sheetMuted, lineHeight: 1.45 } }, "Weather location: custom location saved (stored on the panel only)", /* @__PURE__ */ React.createElement("br", null), "Guest Wi-Fi QR: not configured", /* @__PURE__ */ React.createElement("br", null), "Shutter calibration: record each shutter's open and close travel times.", /* @__PURE__ */ React.createElement("br", null), "Display Mode Auto follows sunrise and sunset in Tucson.")),
-      toast && /* @__PURE__ */ React.createElement("div", { style: { ...abs(312, 88, 400, 48), borderRadius: 12, background: "#14213D", color: "#FFFFFF", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 20, zIndex: 5 } }, toast)
-    )),
-    portrait && /* @__PURE__ */ React.createElement("div", { style: { marginTop: 14, color: "#CBD5E1", fontSize: 14, textAlign: "center", padding: "0 12px" } }, "Rotate your phone sideways for a bigger view")
+      h("span", { style: { color: colors.text, fontSize: 16 } }, name)
+    );
+
+  const home = h(React.Fragment, null,
+    h("header", { style: { position: "absolute", left: 16, right: 16, top: 8, height: 56, display: "flex", alignItems: "stretch", justifyContent: "space-between", gap: 12 } },
+      h("div", { style: { display: "flex", gap: 12 } },
+        button(clock || "12:52", () => notify("Demo clock"), { width: 150, fontSize: 24 }),
+        button("70° Mostly clear", () => setSheet("weather"), { width: 250, fontSize: 23 }),
+        button(mode === "light" ? "Day" : mode === "auto" ? "Auto" : "Night", () => setMode(mode === "light" ? "dark" : "light"), { width: 110, fontSize: 22 })
+      ),
+      h("div", { style: { display: "flex", gap: 12 } },
+        button("⚙  Settings", () => setSheet("settings"), { width: 156, fontSize: 20 }),
+        button("Talk", () => setSheet("talk"), { width: 96, fontSize: 20 })
+      )
+    ),
+    h("main", { style: { position: "absolute", left: 16, right: 16, top: 84, height: 432, display: "grid", gridTemplateColumns: "240px minmax(320px,1fr) 236px", gap: 16 } },
+      h("div", { style: { display: "grid", gridTemplateRows: "136px 140px 140px", gap: 8, minHeight: 0 } },
+        homeCard("Climate · Ecobee", hvac === "Off" ? "70° · Off" : "70° · " + hvac + " to " + setpoint + "°", () => setSheet("climate")),
+        homeCard("Shutters + Fan", "Living room 60% · Fan " + fan.toLowerCase(), () => setSheet("shutters")),
+        homeCard("Cameras", "Porch + garden demo feeds", () => setSheet("cameras"))
+      ),
+      h("button", { type: "button", className: "demo-btn", onClick: () => setSheet("weather"), style: { ...cardStyle(), borderRadius: 18, textAlign: "left", position: "relative", padding: "14px 18px", display: "flex", flexDirection: "column", alignItems: "stretch", justifyContent: "flex-start", background: "linear-gradient(160deg,#0b1b3a,#123a78)", color: "#fff" } },
+        h("div", { style: { fontSize: 19, letterSpacing: 2 } }, "Tucson Weather"),
+        h("div", { style: { display: "flex", alignItems: "center", gap: 22, marginTop: 6 } },
+          h("span", { style: { fontSize: 82, fontWeight: 300, lineHeight: 1 } }, "70°"),
+          h("span", { style: { fontSize: 25 } }, "Mostly clear", h("br"), h("small", { style: { fontSize: 17 } }, "Feels 68° · H:74° L:58°"))
+        ),
+        h("div", { style: { marginTop: 10, fontSize: 17 } }, "Humidity 28%　Wind 5 mph　UV 3"),
+        h("div", { style: { display: "flex", marginTop: 10, padding: "8px 2px", borderRadius: 12, background: "#07122acc" } },
+          ["Now 70°", "+1h 71°", "+2h 72°", "+3h 69°", "+4h 66°", "+5h 63°"].map((x) => h("div", { key: x, style: { flex: 1, textAlign: "center", fontSize: 15 } }, x))
+        ),
+        h("div", { style: { marginTop: 10, fontSize: 17 } }, "No active alerts"),
+        h("div", { style: { position: "absolute", left: 20, bottom: 14, fontSize: 18 } }, "Hourly　|　5-day forecast　›")
+      ),
+      h("div", { style: { display: "grid", gridTemplateRows: "repeat(4,1fr)", gap: 8, minHeight: 0 } },
+        homeCard("Today / Calendar / Deliveries", "3 sample events", () => setSheet("today")),
+        homeCard("Flight-Web Radar", "12 demo aircraft · 25 NM", () => setSheet("flight")),
+        homeCard("Trash / A-C Filter", "Trash Fri · Recycle Tue · A/C 18d", () => setSheet("today")),
+        homeCard("Guest Wi-Fi QR", "HomePanel-Guest · sample", () => setSheet("guest"))
+      )
+    ),
+    h("footer", { style: { position: "absolute", left: 16, right: 16, bottom: 6, height: 64, display: "grid", gridTemplateColumns: "1.18fr 1.18fr 1fr 1fr 1fr", gap: 8 } },
+      [["Garage", garageOpen, setGarageOpen], ["Gate", gateOpen, setGateOpen]].map(([name, isOpen, setOpen]) => homeCard(name, isOpen ? "Open" : "Closed", () => {
+        setOpen(!isOpen);
+        notify(name + " demo is " + (isOpen ? "closed" : "open"));
+      }, { padding: "8px 10px" })),
+      ["Leaving Home", "I'm Home", "Good Night"].map((name) =>
+        button(name, () => { setLastAction(name); notify(name + " scene applied"); }, { fontSize: 18, whiteSpace: "nowrap", background: lastAction === name ? "#2d744c" : colors.card, color: colors.text })
+      )
+    )
+  );
+
+  let sheetView = null;
+  if (sheet === "climate") {
+    sheetView = body("Climate · Comfort", h("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 24, height: "100%" } },
+      h("article", { className: "demo-sheet-card", style: sheetCard() }, kicker("CURRENT TEMPERATURE"),
+        h("div", { style: { fontSize: 64, margin: "12px 0" } }, "70°"),
+        h("div", { style: { color: colors.muted, fontSize: 20 } }, "Indoor · comfortable"),
+        h("div", { style: { marginTop: 28, marginBottom: 12, color: "#38bdf8", fontSize: 16 } }, "HVAC MODE"),
+        h("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 } },
+          ["Cool", "Heat", "Auto", "Off"].map((m) => button(m, () => { setHvac(m); notify("Climate set to " + m); }, { background: hvac === m ? "#1d6fe0" : "#2f8df5", border: 0, minHeight: 56 }, "demo-control"))
+        )
+      ),
+      h("article", { className: "demo-sheet-card", style: sheetCard() }, kicker("WORKING SETPOINT"),
+        h("div", { style: { display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: 42 } },
+          button("−", () => setSetpoint((value) => Math.max(60, value - 1)), { width: 96, height: 72, color: "#fff", background: "#2f8df5", border: 0, fontSize: 34 }, "demo-control"),
+          h("div", { style: { fontSize: 64 } }, setpoint, "°"),
+          button("+", () => setSetpoint((value) => Math.min(85, value + 1)), { width: 96, height: 72, color: "#fff", background: "#2f8df5", border: 0, fontSize: 34 }, "demo-control")
+        ),
+        h("div", { style: { marginTop: 52, textAlign: "center", color: colors.muted, fontSize: 20, lineHeight: 1.5 } }, "Demo thermostat · ", hvac, h("br"), "Setpoint changes are shown locally.")
+      )
+    ));
+  } else if (sheet === "today") {
+    sheetView = body("Today / Calendar / Deliveries", h("div", { style: { display: "grid", gridTemplateColumns: "minmax(0, 1fr) 400px", gridTemplateRows: "1fr 1fr", gap: 20, height: "100%" } },
+      h("article", { className: "demo-sheet-card", style: { ...sheetCard(), gridRow: "1 / span 2" } }, kicker("SAMPLE CALENDAR"),
+        sampleEvents.map(([time, event], i) => h("button", { key: time, type: "button", className: "demo-btn", onClick: () => notify(event + " selected"), style: { width: "100%", minHeight: 72, marginBottom: 12, display: "flex", alignItems: "center", gap: 18, padding: 14, textAlign: "left", ...cardStyle() } },
+          h("span", { style: { color: "#38bdf8", minWidth: 82 } }, time),
+          h("span", null, event),
+          h("span", { style: { marginLeft: "auto", color: colors.muted } }, i === 0 ? "›" : "›")
+        ))
+      ),
+      h("article", { className: "demo-sheet-card", style: sheetCard() }, kicker("PACKAGES & MAIL"),
+        h("div", { style: { fontSize: 19, lineHeight: 1.6 } }, deliveryDone ? "📦  Small parcel · delivered" : "📦  Small parcel · arriving today", h("br"), "✉️  Mail · 2 sample items"),
+        button(deliveryDone ? "Restore sample delivery" : "Mark delivered", () => { setDeliveryDone(!deliveryDone); notify(deliveryDone ? "Sample delivery restored" : "Sample delivery marked delivered"); }, { marginTop: 10, background: "#2f8df5", color: "#fff", border: 0 }, "demo-control")
+      ),
+      h("article", { className: "demo-sheet-card", style: sheetCard() }, kicker("REMINDERS"),
+        h("div", { style: { fontSize: 18, lineHeight: 1.55 } }, "🗑  Trash pickup · Friday", h("br"), "♻️  Recycling · Tuesday", h("br"), "❄️  A/C filter · ", filterDays, " days remaining"),
+        button("Reset filter timer", () => { setFilterDays(30); notify("Filter countdown restarted at 30 days"); }, { marginTop: 6, background: "#2f8df5", color: "#fff", border: 0 }, "demo-control")
+      )
+    ));
+  } else if (sheet === "guest") {
+    sheetView = body("Guest Wi-Fi", h("div", { style: { height: "100%", display: "grid", gridTemplateColumns: "minmax(240px, 340px) minmax(320px, 460px)", justifyContent: "center", gap: 28 } },
+      h("div", { className: "demo-sheet-card", style: { ...sheetCard(), display: "grid", placeItems: "center", padding: 16 } }, qr),
+      h("article", { className: "demo-sheet-card", style: sheetCard() }, kicker("GUEST NETWORK · DEMO"),
+        h("h2", { style: { fontSize: 30, margin: "8px 0 18px" } }, "HomePanel-Guest"),
+        h("p", { style: { color: colors.muted, fontSize: 19, lineHeight: 1.5, maxWidth: 520 } }, "Sample QR pattern"),
+        button("Shuffle sample pattern", () => setGuestQr((value) => value + 1), { background: "#2f8df5", color: "#fff", border: 0 }, "demo-control"),
+        h("div", { style: { marginTop: 18, color: colors.muted } }, "HomePanel-Guest · sample")
+      )
+    ));
+  } else if (sheet === "shutters") {
+    const changePosition = (index, amount) => setShutters((values) => values.map((value, i) => i === index ? Math.max(0, Math.min(100, amount)) : value));
+    sheetView = body("Shutters + Ceiling Fan", h("div", { style: { height: "100%", display: "grid", gridTemplateRows: "1fr auto", gap: 14 } },
+      h("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gridTemplateRows: "1fr 1fr", gap: 12 } },
+        ["Living room", "Kitchen", "Bedroom", "Studio"].map((name, i) => h("article", { key: name, className: "demo-sheet-card", style: { ...sheetCard(), display: "flex", alignItems: "center", gap: 12, padding: 14 } },
+          h("div", { style: { flex: 1, minWidth: 90 } }, h("div", { style: { fontSize: 18 } }, name), h("div", { style: { color: colors.muted, marginTop: 4 } }, shutters[i] + "% open")),
+          button("−", () => changePosition(i, shutters[i] - 10), { minWidth: 48, background: "#2f8df5", color: "#fff", border: 0 }, "demo-control"),
+          button("50%", () => changePosition(i, 50), { minWidth: 56, background: "#2f8df5", color: "#fff", border: 0 }, "demo-control"),
+          button("+", () => changePosition(i, shutters[i] + 10), { minWidth: 48, background: "#2f8df5", color: "#fff", border: 0 }, "demo-control")
+        ))
+      ),
+      h("div", { className: "demo-sheet-card", style: { ...sheetCard(), display: "flex", alignItems: "center", gap: 10, padding: "10px 16px" } },
+        h("span", { style: { color: "#38bdf8", marginRight: 8 } }, "CEILING FAN"),
+        ["Off", "Low", "Medium", "High", "Reverse", "Light"].map((value) => button(value, () => { setFan(value); notify("Fan: " + value); }, { background: fan === value ? "#1d6fe0" : "#2f8df5", border: 0, minWidth: 76, padding: "8px 10px" }, "demo-control"))
+      )
+    ));
+  } else if (sheet === "cameras") {
+    sheetView = body("Live Cameras · Demo Feeds", h("div", { style: { display: "grid", gridTemplateColumns: "minmax(0, 1fr) 240px", gap: 20, height: "100%" } },
+      h("div", { className: "demo-sheet-card", style: { ...sheetCard(), display: "flex", flexDirection: "column", gap: 14 } },
+        h("div", { style: { color: "#38bdf8" } }, (selectedCam ? "GARDEN" : "PORCH") + " · SAMPLE SCENE"),
+        cameraTile(selectedCam ? "Garden camera" : "Porch camera", selectedCam, true),
+        button("Refresh demo frames", () => { setRefresh((value) => value + 1); notify("Demo frames refreshed · " + (refresh + 1)); }, { alignSelf: "flex-start", background: "#2f8df5", color: "#fff", border: 0 }, "demo-control")
+      ),
+      h("aside", { className: "demo-sheet-card", style: { ...sheetCard(), display: "grid", gridTemplateRows: "auto 1fr 1fr", gap: 10 } },
+        kicker("CAMERA FEEDS"),
+        cameraTile("Porch", 0),
+        cameraTile("Garden", 1)
+      )
+    ));
+  } else if (sheet === "talk") {
+    sheetView = h("section", { className: "demo-sheet", style: { background: "#070b14ec", display: "grid", placeItems: "center" } },
+      h("article", { className: "demo-sheet-card", style: { ...sheetCard(), width: "min(680px, 88%)", height: 330, padding: 28, position: "relative" } },
+        h("div", { style: { fontSize: 30, marginBottom: 22 } }, "Talk · Sample exchange"),
+        button("Close", () => setSheet(""), { position: "absolute", right: 16, top: 14, height: 46, minWidth: 68, background: colors.idle, color: colors.text, borderColor: colors.edge }),
+        h("div", { style: { display: "grid", gap: 16, fontSize: 19, lineHeight: 1.4 } },
+          h("div", { style: { background: colors.idle, padding: 14, borderRadius: 12 } }, "You: “Hey Doc, what's the weather?”"),
+          h("div", { style: { background: "#183354", padding: 14, borderRadius: 12 } }, "Hey Doc: “It's 70° and mostly clear. The high is 74°.”")
+        ),
+        button("Play sample reply", () => notify("Playing the sample Hey Doc reply"), { position: "absolute", left: 28, bottom: 18, background: "#2f8df5", color: "#fff", border: 0 }, "demo-control")
+      )
+    );
+  } else if (sheet === "weather") {
+    const hours = [
+      ["Now", "☀", "64°"], ["1 PM", "☀", "66°"], ["2 PM", "🌤", "69°"],
+      ["3 PM", "☀", "71°"], ["4 PM", "🌤", "68°"], ["5 PM", "☀", "63°"]
+    ];
+    const days = [
+      { day: "Today", icon: "☀", low: 40, high: 69, now: 64 },
+      { day: "Mon", icon: "🌤", low: 47, high: 73 },
+      { day: "Tue", icon: "☁", low: 49, high: 66 },
+      { day: "Wed", icon: "☁", low: 48, high: 66 },
+      { day: "Thu", icon: "🌤", low: 50, high: 70 }
+    ];
+    const rangeStart = (value) => (value - 38) / 38 * 100;
+    sheetView = h("section", { className: "demo-sheet", style: { background: "linear-gradient(180deg,#0a1a3a 0%,#07122a 100%)", color: "#f1f5f9" } },
+      h("div", { className: "demo-sheet-title" }, "Tucson Weather"),
+      button("Close", () => setSheet(""), { position: "absolute", right: 24, top: 12, height: 48, minWidth: 68, padding: "0 14px", background: "#1e293b", color: "#f1f5f9", borderColor: "#334155", zIndex: 2 }),
+      h("div", { className: "demo-sheet-body", style: { display: "grid", gridTemplateRows: "82px 102px 60px minmax(0,1fr)", gap: 10 } },
+        h("div", { style: { display: "flex", alignItems: "center", gap: 22 } },
+          h("div", { style: { fontSize: 68, fontWeight: 300, lineHeight: 1 } }, "64°"),
+          h("div", null,
+            h("div", { style: { fontSize: 24 } }, "Clear"),
+            h("div", { style: { color: "#c7d2e5", fontSize: 16, marginTop: 4 } }, "Feels 62° · H:69° L:40°")
+          ),
+          h("div", { style: { marginLeft: "auto", color: "#c7d2e5", fontSize: 17 } }, "No active alerts")
+        ),
+        h("article", { style: { borderRadius: 14, border: "1px solid #38547f", background: "#081830aa", padding: "9px 14px", boxSizing: "border-box" } },
+          h("div", { style: { color: "#b8c7e0", fontSize: 14, letterSpacing: 1 } }, "HOURLY FORECAST"),
+          h("div", { style: { display: "flex", justifyContent: "space-between", marginTop: 5 } },
+            hours.map(([time, icon, temperature]) => h("div", { key: time, style: { flex: 1, textAlign: "center", display: "grid", gap: 3 } },
+              h("span", { style: { fontSize: 15, color: "#c7d2e5" } }, time),
+              h("span", { style: { fontSize: 21, lineHeight: 1.1 } }, icon),
+              h("span", { style: { fontSize: 17 } }, temperature)
+            ))
+          )
+        ),
+        h("div", { style: { display: "grid", gridTemplateColumns: "repeat(4,1fr)", gap: 10 } },
+          [["UV INDEX", "4.2"], ["WIND", "4 mph"], ["HUMIDITY", "16%"], ["SUNSET", "6:21 PM"]].map(([label, value]) =>
+            h("div", { key: label, style: { borderRadius: 12, border: "1px solid #38547f", background: "#081830aa", padding: "6px 12px" } },
+              h("div", { style: { color: "#b8c7e0", fontSize: 13, letterSpacing: .6 } }, label),
+              h("div", { style: { fontSize: 18, marginTop: 2 } }, value)
+            )
+          )
+        ),
+        h("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, minHeight: 0 } },
+          h("article", { style: { borderRadius: 14, border: "1px solid #38547f", background: "#081830aa", padding: "10px 14px", overflow: "hidden" } },
+            h("div", { style: { color: "#b8c7e0", fontSize: 14, letterSpacing: 1, marginBottom: 4 } }, "5-DAY FORECAST"),
+            days.map((item) => {
+              const left = rangeStart(item.low);
+              const width = rangeStart(item.high) - left;
+              const now = item.now === undefined ? null : rangeStart(item.now);
+              return h("div", { key: item.day, style: { height: 31, display: "grid", gridTemplateColumns: "70px 30px 38px minmax(40px,1fr) 38px", alignItems: "center", gap: 7, fontSize: 15 } },
+                h("span", null, item.day),
+                h("span", { style: { fontSize: 19 } }, item.icon),
+                h("span", { style: { textAlign: "right", color: "#c7d2e5" } }, item.low + "°"),
+                h("span", { style: { position: "relative", height: 7, borderRadius: 5, background: "#64748b66" } },
+                  h("span", { style: { position: "absolute", left: left + "%", width: width + "%", height: "100%", borderRadius: 5, background: "linear-gradient(90deg,#5ac8fa,#ffd60a,#ff9f0a)" } }),
+                  now !== null && h("span", { style: { position: "absolute", left: now + "%", top: -2, width: 11, height: 11, transform: "translateX(-50%)", borderRadius: "50%", background: "#fff", border: "2px solid #0a1a3a", boxSizing: "border-box" } })
+                ),
+                h("span", { style: { textAlign: "right" } }, item.high + "°")
+              );
+            })
+          ),
+          h("article", { style: { position: "relative", borderRadius: 14, border: "1px solid #38547f", background: "#081830aa", overflow: "hidden" } },
+            h("div", { style: { position: "absolute", left: 14, top: 10, zIndex: 1, fontSize: 14, letterSpacing: 1 } }, "RADAR + CLOUDS"),
+            h("div", { style: { position: "absolute", right: 14, top: 10, zIndex: 1, color: "#c7d2e5", fontSize: 14 } }, "12:40 PM"),
+            h("svg", { viewBox: "0 0 600 200", preserveAspectRatio: "xMidYMid slice", style: { width: "100%", height: "100%", display: "block" }, "aria-hidden": "true" },
+              h("rect", { width: 600, height: 200, fill: "#9c7856" }),
+              h("path", { d: "M0 0H155C125 50 106 70 58 87S18 145 0 154ZM350 0H600V76C551 57 501 94 455 68S386 44 350 0ZM0 154C54 127 105 154 124 200H0Z", fill: "#74563e" }),
+              h("path", { d: "M195 78C257 46 314 91 365 75S440 94 466 120 412 163 351 148 242 155 195 121Z", fill: "#b09570", opacity: .85 }),
+              h("path", { d: "M60 30C95 12 130 20 162 43M425 149C474 119 526 132 574 109", fill: "none", stroke: "#d8c3a0", strokeWidth: 3, opacity: .65 }),
+              h("circle", { cx: 306, cy: 106, r: 12, fill: "none", stroke: "#ffd60a", strokeWidth: 3 }),
+              h("circle", { cx: 306, cy: 106, r: 3, fill: "#ffd60a" }),
+              h("text", { x: 322, y: 111, fill: "#fff", fontSize: 12, fontFamily: "sans-serif" }, "Tucson")
+            )
+          )
+        )
+      )
+    );
+  } else if (sheet === "flight") {
+    const aircraft = [
+      { id: "SIM-1", x: 18, y: 21 }, { id: "DEMO-2", x: 39, y: 17 },
+      { id: "TEST-3", x: 68, y: 22 }, { id: "SIM-4", x: 82, y: 36 },
+      { id: "DEMO-5", x: 72, y: 48 }, { id: "TEST-6", x: 55, y: 35 },
+      { id: "SIM-7", x: 31, y: 42 }, { id: "DEMO-8", x: 15, y: 58 },
+      { id: "TEST-9", x: 39, y: 67 }, { id: "SIM-10", x: 62, y: 76 },
+      { id: "DEMO-11", x: 83, y: 69 }, { id: "TEST-12", x: 48, y: 51 }
+    ];
+    sheetView = body("Flight-Web Radar · Demo", h("div", { style: { height: "100%", display: "grid", gridTemplateColumns: "minmax(0, 1fr) 280px", gap: 18 } },
+      h("div", { className: "demo-sheet-card", style: { ...sheetCard(), position: "relative", background: "linear-gradient(145deg,#27483c,#192d31 55%,#253b42)" } },
+        h("div", { style: { position: "absolute", inset: 20, overflow: "hidden" } },
+          [76, 52, 28].map((size) => h("div", { key: size, style: { position: "absolute", width: size + "%", aspectRatio: "1", left: "50%", top: "48%", transform: "translate(-50%,-50%)", border: "2px solid #4c8f81", borderRadius: "50%" } })),
+          h("div", { style: { position: "absolute", left: "50%", top: "48%", transform: "translate(-50%,-50%)", color: "#fff", fontSize: 22 } }, "✈"),
+          aircraft.map((plane) => h("div", { key: plane.id, style: { position: "absolute", left: plane.x + "%", top: plane.y + "%", transform: "translate(-50%,-50%)", display: "flex", alignItems: "center", gap: 5, whiteSpace: "nowrap" } },
+            h("span", { style: { width: 9, height: 9, flex: "0 0 9px", borderRadius: "50%", background: "#69dcff", border: "1px solid #fff", boxShadow: "0 0 9px #69dcff" } }),
+            flightLayers && h("span", { style: { color: "#fff", fontSize: 13, textShadow: "0 1px 3px #000", background: "#10241dcc", borderRadius: 4, padding: "2px 4px" } }, plane.id)
+          )),
+          h("div", { style: { position: "absolute", left: 2, bottom: 0, color: "#dce7df", fontSize: 14 } }, "12 aircraft · Demo")
+        )
+      ),
+      h("aside", { className: "demo-sheet-card", style: { ...sheetCard(), display: "flex", flexDirection: "column", gap: 12 } },
+        kicker("12 SAMPLE AIRCRAFT"),
+        button("−", () => setFlightRange((n) => Math.max(5, n - 5)) , { background: "#2f8df5", color: "#fff", border: 0 }, "demo-control"),
+        h("div", { style: { textAlign: "center", fontSize: 20 } }, flightRange + " NM"),
+        button("+", () => setFlightRange((n) => Math.min(100, n + 5)), { background: "#2f8df5", color: "#fff", border: 0 }, "demo-control"),
+        button(flightLayers ? "Hide labels" : "Show labels", () => setFlightLayers((value) => !value), { background: "#2f8df5", color: "#fff", border: 0 }, "demo-control"),
+        h("div", { style: { color: colors.muted, marginTop: 8 } }, flightLayers ? "SIM-1 · DEMO-2 · TEST-3" : "Labels hidden")
+      )
+    ));
+  } else if (sheet === "settings") {
+    sheetView = body("Settings", h("div", { className: "demo-sheet-card", style: { ...sheetCard(), width: "100%", height: "100%" } },
+      kicker("DISPLAY MODE"),
+      h("div", { style: { display: "flex", gap: 12 } },
+        ["light", "dark", "auto"].map((name) => button(name[0].toUpperCase() + name.slice(1), () => setMode(name), { minWidth: 130, background: mode === name ? "#1d6fe0" : colors.idle, color: colors.text, borderColor: colors.edge, fontSize: 18 }))
+      ),
+      h("div", { style: { marginTop: 30, fontSize: 20 } }, "Demo panel status"),
+      h("div", { style: { color: colors.muted, fontSize: 17, lineHeight: 1.6, marginTop: 12 } }, "Panel · Demo", h("br"), "Guest Wi-Fi · HomePanel-Guest"),
+      button("Show sample notice", () => notify("Settings are local demo controls"), { marginTop: 20, background: "#2f8df5", color: "#fff", border: 0 }, "demo-control")
+    ));
+  }
+
+  return h("div", { style: { position: "absolute", inset: 0, overflow: "hidden", background: colors.bg } },
+    landscape
+      ? h("div", { style: { position: "absolute", left: vp.left, right: vp.right, top: vp.top, height: availableH, overflow: "hidden" } },
+          h("div", { className: "demo-canvas", style: canvasStyle },
+            home,
+            sheetView,
+            toast && h("div", { className: "demo-toast" }, toast)
+          )
+        )
+      : h("div", { className: "demo-rotate" }, "Rotate your phone sideways for a bigger view")
   );
 }
-ReactDOM.createRoot(document.getElementById("root")).render(React.createElement(App));
+ReactDOM.createRoot(document.getElementById("root")).render(React.createElement(DemoApp));
 </script>
 </body>
 </html>
