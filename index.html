@@ -335,6 +335,7 @@ function DemoApp() {
   const h = React.createElement;
   const [vp, setVp] = useState({ w: 1024, h: 600, top: 0, right: 0, bottom: 0, left: 0 });
   const [mode, setMode] = useState("dark");
+  const [portraitRotation, setPortraitRotation] = useState(90);
   const [sheet, setSheet] = useState("");
   const [toast, setToast] = useState("");
   const [clock, setClock] = useState("");
@@ -399,12 +400,16 @@ function DemoApp() {
   const landscape = vp.w >= vp.h;
   const availableW = Math.max(1, vp.w - vp.left - vp.right);
   const availableH = Math.max(1, vp.h - vp.top - vp.bottom);
-  const scale = landscape ? availableH / 600 : Math.min(availableW / 1024, availableH / 600);
-  const logicalW = availableW / scale;
+  const scale = landscape ? availableH / 600 : availableW / 600;
+  const logicalW = (landscape ? availableW : availableH) / scale;
   const canvasStyle = {
     width: logicalW,
+    minWidth: logicalW,
+    flexShrink: 0,
     height: 600,
-    transform: "scale(" + scale + ")",
+    position: landscape ? "absolute" : "relative",
+    transform: landscape ? "scale(" + scale + ")" : "rotate(" + portraitRotation + "deg) scale(" + scale + ")",
+    transformOrigin: landscape ? "top left" : "center",
     background: colors.bg,
     color: colors.text,
     "--bg": colors.bg,
@@ -604,11 +609,11 @@ function DemoApp() {
     );
   } else if (sheet === "weather") {
     const hours = [
-      ["Now", "☀", "64°"], ["1 PM", "☀", "66°"], ["2 PM", "🌤", "69°"],
-      ["3 PM", "☀", "71°"], ["4 PM", "🌤", "68°"], ["5 PM", "☀", "63°"]
+      ["Now", "☀", "70°"], ["1 PM", "☀", "71°"], ["2 PM", "🌤", "72°"],
+      ["3 PM", "☀", "69°"], ["4 PM", "🌤", "66°"], ["5 PM", "☀", "63°"]
     ];
     const days = [
-      { day: "Today", icon: "☀", low: 40, high: 69, now: 64 },
+      { day: "Today", icon: "☀", low: 58, high: 74, now: 70 },
       { day: "Mon", icon: "🌤", low: 47, high: 73 },
       { day: "Tue", icon: "☁", low: 49, high: 66 },
       { day: "Wed", icon: "☁", low: 48, high: 66 },
@@ -620,10 +625,10 @@ function DemoApp() {
       button("Close", () => setSheet(""), { position: "absolute", right: 24, top: 12, height: 48, minWidth: 68, padding: "0 14px", background: "#1e293b", color: "#f1f5f9", borderColor: "#334155", zIndex: 2 }),
       h("div", { className: "demo-sheet-body", style: { display: "grid", gridTemplateRows: "82px 102px 60px minmax(0,1fr)", gap: 10 } },
         h("div", { style: { display: "flex", alignItems: "center", gap: 22 } },
-          h("div", { style: { fontSize: 68, fontWeight: 300, lineHeight: 1 } }, "64°"),
+          h("div", { style: { fontSize: 68, fontWeight: 300, lineHeight: 1 } }, "70°"),
           h("div", null,
-            h("div", { style: { fontSize: 24 } }, "Clear"),
-            h("div", { style: { color: "#c7d2e5", fontSize: 16, marginTop: 4 } }, "Feels 62° · H:69° L:40°")
+            h("div", { style: { fontSize: 24 } }, "Mostly clear"),
+            h("div", { style: { color: "#c7d2e5", fontSize: 16, marginTop: 4 } }, "Feels 68° · H:74° L:58°")
           ),
           h("div", { style: { marginLeft: "auto", color: "#c7d2e5", fontSize: 17 } }, "No active alerts")
         ),
@@ -716,6 +721,7 @@ function DemoApp() {
       h("div", { style: { display: "flex", gap: 12 } },
         ["light", "dark", "auto"].map((name) => button(name[0].toUpperCase() + name.slice(1), () => setMode(name), { minWidth: 130, background: mode === name ? "#1d6fe0" : colors.idle, color: colors.text, borderColor: colors.edge, fontSize: 18 }))
       ),
+      button("Flip view", () => setPortraitRotation((rotation) => rotation === 90 ? -90 : 90), { marginTop: 20, background: colors.idle, color: colors.text, borderColor: colors.edge, fontSize: 18 }),
       h("div", { style: { marginTop: 30, fontSize: 20 } }, "Demo panel status"),
       h("div", { style: { color: colors.muted, fontSize: 17, lineHeight: 1.6, marginTop: 12 } }, "Panel · Demo", h("br"), "Guest Wi-Fi · HomePanel-Guest"),
       button("Show sample notice", () => notify("Settings are local demo controls"), { marginTop: 20, background: "#2f8df5", color: "#fff", border: 0 }, "demo-control")
@@ -731,7 +737,13 @@ function DemoApp() {
             toast && h("div", { className: "demo-toast" }, toast)
           )
         )
-      : h("div", { className: "demo-rotate" }, "Rotate your phone sideways for a bigger view")
+      : h("div", { style: { position: "absolute", left: vp.left, top: vp.top, width: availableW, height: availableH, overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "center" } },
+          h("div", { className: "demo-canvas", style: canvasStyle },
+            home,
+            sheetView,
+            toast && h("div", { className: "demo-toast" }, toast)
+          )
+        )
   );
 }
 ReactDOM.createRoot(document.getElementById("root")).render(React.createElement(DemoApp));
